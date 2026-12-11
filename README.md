@@ -6,15 +6,15 @@ Integrations between the Ochno OPC4 and room and control systems. Each feature h
 
 | Feature | What it does | Platforms |
 | --- | --- | --- |
-| [Heartbeat](heartbeat/README.md) | The OPC4 reports that it is alive, plus its connected ports, active port and UC/BYOD mode. The receiving system raises alerts when the OPC4 goes silent and can show the status. | [Cisco RoomOS](heartbeat/cisco/README.md) |
+| [HTTP Reporter](http-reporter/README.md) | The OPC4 reports its status over HTTP: a heartbeat to show it is alive, plus its connected ports, active port and UC/BYOD mode. The receiving system raises alerts when the OPC4 goes silent and can show the status. | [Cisco RoomOS](http-reporter/cisco/README.md) |
 | [Port Switch](port-switch/README.md) | Choose the OPC4's active port from the room's control system, through the Ochno Operated API. | [Cisco RoomOS](port-switch/cisco/README.md) |
 
 ## Folder structure
 
 ```
 README.md                      this overview
-heartbeat/
-  README.md                    how the heartbeat works (platform independent)
+http-reporter/
+  README.md                    how the OPC4 HTTP reporter works (platform independent)
   cisco/                       Cisco RoomOS: macro, OPC4 payloads, guides, tools
 port-switch/
   README.md                    how port switching works (platform independent)

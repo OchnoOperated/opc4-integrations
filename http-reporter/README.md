@@ -1,4 +1,4 @@
-# OPC4 Heartbeat
+# OPC4 HTTP Reporter (status and heartbeat)
 
 The OPC4 sends its status to another system over HTTP: on every change, and as a periodic heartbeat. The receiving system can then tell whether the OPC4 is alive and what it is doing.
 
