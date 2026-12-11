@@ -387,6 +387,10 @@ Options: `-Transport Widget|Message`, `-MessagePrefix`, `-RegisterPeripheral`, `
 | `opc4-heartbeat-panel.xml` | Example panel to import if you build your own UI (optional) |
 | `INTEGRATION.md` | Short guide for integrators on using the OPC4 data |
 | `SETUP-GUIDE.md` | Short step-by-step setup guide for clients |
+| `opc4-port-switch.js` | Optional macro: port buttons on the touch panel (switches through the Ochno Operated API) |
+| `opc4-secrets.js` | Template for the inactive macro that holds the API credentials for `opc4-port-switch` |
+| `PORT-SWITCH.md` | Full technical guide for port switching |
+| `PORT-SWITCH-USER-GUIDE.md` | Plain-language guide to the port buttons for room users and facility staff |
 
 ### Product support
 

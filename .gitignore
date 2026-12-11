@@ -1,2 +1,5 @@
 node_modules/
 
+
+# Filled-in macros with credentials - never commit
+*.local.js
