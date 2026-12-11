@@ -13,9 +13,10 @@
  * Credentials live in a separate macro named "opc4-secrets" (keep it
  * inactive), so this file is the same on every codec. See PORT-SWITCH.md.
  *
- * The highlighted button follows the port the OPC4 reports through the
- * heartbeat widget (opc_status), so run it next to opc4-heartbeat-monitor.js.
- * Without the monitor the buttons still switch ports.
+ * The highlighted button follows the port the OPC4 reports: right after a
+ * switch from the API response, and at any time from the heartbeat widget
+ * (opc_status). Run it next to opc4-heartbeat-monitor.js so changes made on
+ * the OPC4 itself also show. Without the monitor the buttons still work.
  */
 import xapi from 'xapi';
 import { OPC4_API } from './opc4-secrets';
@@ -128,7 +129,7 @@ function httpError(e) {
   let kind = 'other';
   if (!n) kind = 'network';                       // timeout, DNS, no route, TLS
   else if (n === 400 || n === 401 || n === 403 || n === 404) kind = 'setup';
-  else if (n >= 500) kind = 'device';             // hub offline or did not answer
+  else if (n === 408 || n >= 500) kind = 'device'; // hub offline or did not answer
   return { code: n, kind, text: n ? `HTTP ${n} ${body}`.trim() : (e.message || String(e)) };
 }
 
@@ -150,7 +151,8 @@ async function getToken(force) {
     throw fail(err.kind === 'network' || err.code >= 500 ? 'network' : 'setup', `Login failed: ${err.text}`);
   }
 
-  const json = JSON.parse(res.Body);
+  let json = {};
+  try { json = JSON.parse(res.Body); } catch (e) { /* handled below */ }
   if (!json.access_token) throw fail('setup', 'Login failed: no access_token in response');
   token = json.access_token;
   const exp = Date.parse(json.access_expires_in);
@@ -168,15 +170,21 @@ async function api(method, path, payload) {
       ResultBody: 'PlainText',
       Timeout: CONFIG.requestTimeoutSeconds,
     };
+    let res;
     try {
-      const res = payload === undefined
+      res = payload === undefined
         ? await xapi.Command.HttpClient[method](params)
         : await xapi.Command.HttpClient[method](params, JSON.stringify(payload));
-      return res.Body ? JSON.parse(res.Body) : {};
     } catch (e) {
       const err = httpError(e);
       if (err.code === 401 && attempt === 0) { dbg('Token rejected, getting a new one'); continue; }
       throw fail(err.kind, err.text);
+    }
+    try {
+      return res && res.Body ? JSON.parse(res.Body) : {};
+    } catch (e) {
+      dbg('Response was not JSON:', String(res.Body).slice(0, 200));
+      return {};
     }
   }
   throw fail('setup', 'Unauthorized');
@@ -212,9 +220,15 @@ async function run(port) {
       showMsg(`Switching to ${portName(next)}...`);
       log(`Request activeport=${next}`);
       try {
-        await switchPort(next);
+        const state = await switchPort(next);
         log(`Done activeport=${next}`);
         showMsg(`Switched to ${portName(next)}`);
+        // The API returns the state reported by the OPC4 (e.g. {"active":2,...}).
+        const reported = state && (state.active !== undefined ? state.active : (state.result && state.result.active));
+        if (Number.isInteger(reported)) {
+          lastReportedPort = String(reported);
+          if (pending === null) restoreHighlight();
+        }
       } catch (e) {
         const kind = (e && e.kind) || 'other';
         log(`Failed (${kind}):`, e.message || e);

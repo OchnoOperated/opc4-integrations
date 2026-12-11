@@ -1,33 +1,32 @@
 # Choosing the active input from the room's touch panel
 
-This short guide is for people who use or look after a meeting room. You don't
-need any technical knowledge.
+This short guide is for people who use or look after a meeting room. You don't need any technical knowledge.
 
 ## What is this?
 
-In some meeting rooms, laptops and other devices are plugged into an **Ochno
-OPC4** box. The OPC4 has up to **four inputs (ports)**, and only one of them is
-shown at a time.
+In some meeting rooms, laptops and other devices are plugged into an **Ochno OPC4** box. The OPC4 has up to **four inputs (ports)**, and only one of them is shown at a time.
 
-You can choose which one is shown right from the room's **Cisco touch panel**,
-without touching the OPC4.
+You can choose which one is shown right from the room's **Cisco touch panel**, without touching the OPC4.
 
 ## How to switch
 
-1. On the touch panel, open the **Control Panel**. It's usually the icon at the
-   top right of the screen.
-2. Tap **OPC4 Ports**.
-3. Tap the port you want:
+**Step 1.** On the touch panel, open the **Control Panel**. It is usually the icon at the top right of the screen.
 
-   ```
-   [ Port 1 ]  [ Port 2 ]  [ Port 3 ]  [ Port 4 ]
-   [  None  ]
-   ```
+**[Screenshot 1: Cisco touch panel home screen with the Control Panel icon highlighted]**
 
-4. Wait a moment. The line under the buttons says **"Switched to port 2"**
-   (or whichever port you chose), and that button lights up.
+**Step 2.** Tap **OPC4 Ports**.
 
-> Your room may show names instead of numbers, for example **Laptop** or **Table HDMI**.
+**[Screenshot 2: Control Panel with the OPC4 Ports button]**
+
+**Step 3.** Tap the port you want: **Port 1**, **Port 2**, **Port 3**, **Port 4** or **None**.
+
+**[Screenshot 3: OPC4 Ports panel with the port buttons]**
+
+**Step 4.** Wait a moment. The line under the buttons says **Switched to port 2** (or whichever port you chose), and that button lights up.
+
+**[Screenshot 4: OPC4 Ports panel showing "Switched to port 2" with Port 2 lit up]**
+
+**Note:** your room may show names instead of numbers, for example **Laptop** or **Table HDMI**.
 
 ## What the buttons mean
 
@@ -50,26 +49,20 @@ without touching the OPC4.
 
 ## If something doesn't work
 
-- **The screen is black after switching.** Nothing may be plugged into that
-  port, or the device may be asleep. Pick the port your device is connected to.
-- **A "try again" message keeps coming back.** Wait a minute and try once
-  more. If it still fails, contact your IT or AV support and tell them the
-  message you saw.
-- **"Please contact IT support".** Contact your IT or AV support. This needs
-  fixing on their side.
-- **I don't see OPC4 Ports.** The feature isn't set up in this room. Contact
-  your IT or AV support.
-- **No button is lit up.** You can still switch. The room just isn't receiving
-  status updates from the OPC4 at the moment.
+| Problem | What to do |
+|---|---|
+| The screen is black after switching | Nothing may be plugged into that port, or the device may be asleep. Pick the port your device is connected to. |
+| A "try again" message keeps coming back | Wait a minute and try once more. If it still fails, contact your IT or AV support and tell them the message you saw. |
+| "Please contact IT support" | Contact your IT or AV support. This needs fixing on their side. |
+| I don't see OPC4 Ports | The feature isn't set up in this room. Contact your IT or AV support. |
+| No button is lit up | You can still switch. The room just isn't receiving status updates from the OPC4 at the moment. |
 
 ## Good to know
 
 - Switching needs the room to have an **internet connection**.
-- If someone switches on the OPC4 itself, the touch panel updates by itself to
-  show the new port.
+- If someone switches on the OPC4 itself, the touch panel updates by itself to show the new port.
 - Switching between **UC** and **BYOD** mode is not available from the touch panel.
 
 ## Who to contact
 
-For help, contact your IT or AV support team and say:
-*"OPC4 port switching on the Cisco touch panel in room ___ is not working."*
+For help, contact your IT or AV support team and say: *"OPC4 port switching on the Cisco touch panel in room ___ is not working."*

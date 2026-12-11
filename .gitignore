@@ -3,3 +3,6 @@ node_modules/
 
 # Filled-in macros with credentials - never commit
 *.local.js
+
+# Distribution packages - never commit
+*.zip

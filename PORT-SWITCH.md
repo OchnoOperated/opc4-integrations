@@ -1,431 +1,332 @@
-# OPC4 port switching from the Cisco touch panel
+# OPC4 Port Switch for Cisco RoomOS: Installation and Reference Guide
 
-This guide covers the optional port-switch feature: buttons on the Cisco touch
-panel that choose which OPC4 port is active.
+This guide explains how to install, configure and support the OPC4 Port Switch integration. With it, the Ochno OPC4's active port can be chosen from the touch panel of a Cisco RoomOS device. It is written for installers, AV integrators and IT administrators.
 
-**Contents**
+For a short setup checklist, see the OPC4 Port Switch Setup Guide. For room users, see the user guide *Choosing the active input from the room's touch panel*.
 
-1. [What it does](#1-what-it-does)
-2. [How it works](#2-how-it-works)
-3. [Files](#3-files)
-4. [Requirements](#4-requirements)
-5. [Setup, step by step](#5-setup-step-by-step)
-6. [Configuration reference](#6-configuration-reference)
-7. [Using the panel](#7-using-the-panel)
-8. [Ochno Operated API reference](#8-ochno-operated-api-reference)
-9. [Log messages and troubleshooting](#9-log-messages-and-troubleshooting)
-10. [Security](#10-security)
-11. [Limits and known behaviour](#11-limits-and-known-behaviour)
-12. [Removing it](#12-removing-it)
-13. [Test status](#13-test-status)
-14. [Alternative without internet access](#14-alternative-without-internet-access-firmware-change)
+## 1. Overview
 
----
-
-## 1. What it does
-
-The `opc4-port-switch` macro adds an **OPC4 Ports** panel to the **Control Panel**
-of the Cisco touch controller or touch screen. The panel has:
+The integration adds an **OPC4 Ports** panel to the **Control Panel** of the Cisco touch panel (Room Navigator or the device's own touch screen).
 
 ```
-┌──────────────────── OPC4 Ports ────────────────────┐
-│ Active port  [ Port 1 ][ Port 2 ][ Port 3 ][ Port 4 ] │
-│              [  None  ]                               │
-│                  Switched to port 3                   │
-└───────────────────────────────────────────────────────┘
++---------------------------- OPC4 Ports ----------------------------+
+| Active port   [ Port 1 ]  [ Port 2 ]  [ Port 3 ]  [ Port 4 ]         |
+|               [  None  ]                                             |
+|                         Switched to port 2                          |
++---------------------------------------------------------------------+
 ```
 
-- **Port 1–4**: tap one to make that port active on the OPC4.
-- **None**: no port active (`activeport: 0`). Hide it with `showNoneButton: false`.
-- **Status line**: shows `Switching to port N...`, then `Switched to port N`,
-  or a plain-language failure message (see [Using the panel](#7-using-the-panel)).
-- **Highlight**: the highlighted button is the port the OPC4 *reports* as active.
-  It stays correct when someone switches on the OPC4 itself.
+| Element | Function |
+|---|---|
+| **Port 1 – Port 4** | Makes that OPC4 port the active port |
+| **None** | Turns all ports off (no active port). Can be hidden. |
+| Lit-up button | The port the OPC4 reports as active |
+| Status line | Confirms the switch, or shows a plain-language message if it fails |
 
-**UC / BYOD mode is not switchable from the panel.** Cisco rooms do not support
-that switch, so it was removed. The heartbeat monitor still *shows* the mode.
+The buttons can be renamed (for example **Laptop**, **Table HDMI**) and limited to the ports that are in use.
 
----
+**Note:** UC / BYOD mode is not switched from the Cisco touch panel.
 
 ## 2. How it works
 
-```
- Touch panel button
-        │  (UserInterface Extensions Widget Action event)
-        ▼
- opc4-port-switch macro on the codec ──reads──► opc4-secrets macro (inactive)
-        │  HTTPS (xapi HttpClient)
-        ▼
- Ochno Operated API  https://operated.ochno.com
-        │  1. POST /identity/oauth/v2/token        (login, client_credentials)
-        │  2. PUT  /api/hubs/v1/{hubId}/state       { "activeport": N }
-        ▼
- OPC4 (through the Ochno cloud connection)
-        │  switches the port, then posts its status to the codec
-        ▼
- opc_status widget ◄── opc4-heartbeat-monitor ──► button highlight follows it
-```
+The integration uses two macros on the Cisco device.
 
-**Why it goes through the cloud.** The OPC4 firmware has no local HTTP API. It
-only *sends* status to the codec (`/putxml`), and the only service it listens on
-is SSH, which macros cannot use. So the codec cannot command the OPC4 directly on
-the LAN. The Ochno Operated API already offers port switching, and the cloud
-forwards the command to the OPC4 and waits for it to confirm.
-
-**Measured on a real OPC4 ("EDID Tester") on 2026-12-11:**
-- the API call took 126–177 ms;
-- the response already contained the new state reported by the device.
-
----
-
-## 3. Files
-
-| File | Where it goes | Purpose |
+| Macro | State | Purpose |
 |---|---|---|
-| `opc4-port-switch.js` | Codec macro **`opc4-port-switch`**, **active** | Creates the panel and handles button presses. The same code is used on every codec. |
-| `opc4-secrets.js` | Codec macro **`opc4-secrets`**, **inactive** | Template that holds the API credentials and hub for this room. Fill in per codec. |
-| `opc4-heartbeat-monitor.js` | Codec macro, active (recommended) | Supplies the live port status used for the highlight |
-| `*.local.js` | Your PC only | Filled-in copies with real credentials. Git ignores them (`.gitignore`). |
+| `opc4-port-switch` | **On** | Creates the panel and handles button presses. The same code is used in every room. |
+| `opc4-secrets` | **Off** | Holds the API credentials and the OPC4 identity for this room. It is read by `opc4-port-switch` and never runs itself. |
 
----
+When a button is pressed:
 
-## 4. Requirements
+| Step | What happens |
+|---|---|
+| 1 | `opc4-port-switch` receives the button press on the Cisco device. |
+| 2 | It logs in to the Ochno Operated API at `https://operated.ochno.com` with the room's API credentials, over HTTPS. |
+| 3 | It sends the switch command for this OPC4 to Ochno Operated. |
+| 4 | Ochno Operated forwards the command to the OPC4, which switches and confirms. This normally takes well under a second. |
+| 5 | The new state comes back in the reply, and the matching button lights up. |
+
+```
+Cisco touch panel
+      |
+      v
+opc4-port-switch macro  --- reads --->  opc4-secrets macro (off)
+      |
+      |  HTTPS (TCP 443)
+      v
+Ochno Operated  (operated.ochno.com)
+      |
+      v
+OPC4  --- switches port and confirms
+```
+
+**Why the cloud is used:** the OPC4 receives control commands through Ochno Operated. The Cisco device therefore needs internet access to `operated.ochno.com`. It does not need a direct network path to the OPC4.
+
+**Working with the OPC4 Heartbeat Monitor:** if the OPC4 Heartbeat Monitor macro is installed on the same device, the lit-up button also follows changes made on the OPC4 itself (for example, a port switched with the button on the OPC4). Without it, the panel shows the correct port after each tap from the touch panel.
+
+## 3. Requirements
 
 | Item | Requirement |
 |---|---|
-| Codec software | RoomOS **11.14.2.3 or later**, for Control Panel panels. The same requirement as the heartbeat monitor. |
-| Codec access | **Admin** user to create and edit macros |
-| Macros | `Macros Mode: On` (the Macro Editor offers to turn it on) |
-| HTTP client | `HttpClient Mode: On`. The macro turns it on at start. |
-| Network | **Outbound HTTPS (port 443) from the codec to `operated.ochno.com`.** Allow it through the firewall and proxy. |
-| OPC4 | Registered in Ochno Operated and **online** (connected to the cloud) |
-| Ochno API client | A server-to-server API client (`client_credentials`) with scope **`hubs:write`**. Add **`hubs:read`** if you want the macro to find the hub by serial number. The client must have access to the account that owns the hub. |
-| Heartbeat monitor | Recommended, for the live highlight. Switching works without it. |
+| Cisco device | Cisco RoomOS device on **RoomOS 11.14.2.3 or later**, in **shared mode**. For example Room Bar, Room Bar Pro, Codec EQ, Codec Pro, Room Kit Pro, Board Pro, Desk Pro. |
+| Device mode | Personal mode is not supported. Microsoft Teams Rooms mode: test first, as Cisco only partly supports macros in that mode. |
+| Access | **Admin** user on the Cisco device's web interface (during installation only) |
+| OPC4 | Registered in **Ochno Operated** and online |
+| OPC4 identity | The OPC4 **serial number** (on the label and in Ochno Operated), or its **hub ID** in Ochno Operated |
+| API credentials | An Ochno Operated **Client ID** and **Client Secret** with the permissions `hubs:write` and `hubs:read` |
+| Network | Outbound HTTPS from the Cisco device to `operated.ochno.com`. See section 4. |
+| Recommended | OPC4 Heartbeat Monitor macro on the same device |
 
-The codec uses its built-in certificate store for HTTPS. `operated.ochno.com`
-has a public certificate, so `AllowInsecureHTTPS` is not needed.
+## 4. Network requirements
 
----
+| Item | Requirement |
+|---|---|
+| Destination | `operated.ochno.com` |
+| Protocol / port | HTTPS, TCP 443, outbound from the Cisco device |
+| Inbound | None |
+| DNS | The Cisco device must resolve `operated.ochno.com` |
 
-## 5. Setup, step by step
+**Note:** depending on the office network configuration, this may need a firewall rule, a proxy setting or a DNS change. Agree the change with the customer's IT team before installation.
 
-### Step 1: Get an API client
+If the network forces all web traffic through a proxy, configure it on the Cisco device (**Settings → Configurations → NetworkServices → HTTP → Proxy**). Then confirm the device can reach `operated.ochno.com`.
 
-In Ochno Operated, create a server-to-server API application for the customer's
-account with the scopes `hubs:read hubs:write`. Note the **client ID** and
-**client secret**.
+## 5. Cisco device settings
 
-> Use one API client per customer, limited to that customer's hubs. Do not
-> reuse an Ochno-wide client. See [Security](#10-security).
+Check these in the Cisco web interface under **Settings → Configurations**. For Webex cloud-registered devices, use **Control Hub → Devices → *device* → Configurations**.
 
-### Step 2: Find the hub
+| Setting | Value | Notes |
+|---|---|---|
+| Macros → Mode | **On** | The Macro Editor offers to turn this on |
+| Macros → AutoStart | **On** (default) | Starts the macro again after a restart |
+| HttpClient → Mode | **On** | The macro turns this on itself, unless the organisation locks the setting |
+| HttpClient → AllowHTTP | No change | Not used; all traffic is HTTPS |
+| HttpClient → AllowInsecureHTTPS | **Off** (default) | Not needed; `operated.ochno.com` uses a public certificate |
+| Date and time | Correct, preferably from NTP | Secure connections fail if the clock is wrong |
+| Certificate authorities | Keep the pre-installed list enabled (default) | Used to trust the `operated.ochno.com` certificate |
 
-You need the OPC4's **serial number** (on the label and in Ochno Operated, for
-example `O44084323DD2EE`).
+Nothing needs to be changed on the OPC4 itself.
 
-The **hub ID** is optional but recommended. If you only give the serial, the
-macro looks the ID up on the first press and logs:
-`Hub O44... has id 6938... - put this in opc4-secrets as hubId`.
-Copy that ID into the secrets macro to skip the lookup from then on.
+## 6. API credentials
 
-### Step 3: Create the `opc4-secrets` macro (leave it OFF)
+The integration needs an Ochno Operated API client of the **server-to-server** (client credentials) type.
 
-1. Open the codec web interface, go to **Macro Editor**, and choose **Create new macro**.
-2. Name it exactly **`opc4-secrets`**. The name must match, because the switch
-   macro imports `./opc4-secrets`.
-3. Paste the contents of `opc4-secrets.js` and fill in the values:
-   ```js
-   export const OPC4_API = {
-     clientId: '<client id>',
-     clientSecret: '<client secret>',
-     hubId: '<hub id or empty>',
-     hubSerial: 'O44084323DD2EE',
-   };
-   ```
-4. **Save. Do not turn it on.** It only holds values; the switch macro reads them.
+| Item | Value |
+|---|---|
+| Client ID | Provided by Ochno or created in Ochno Operated |
+| Client Secret | Provided with the Client ID. Treat it like a password. |
+| Permissions | `hubs:write` (to switch ports) and `hubs:read` (to find the OPC4 by serial number) |
+| Scope of access | Only the customer's own organisation and hubs |
 
-### Step 4: Create the `opc4-port-switch` macro (turn it ON)
+**Note:** if you use the hub ID instead of the serial number, `hubs:write` alone is enough. In that case, set `apiScope: 'hubs:write'` in the macro's `CONFIG`.
 
-1. In the Macro Editor, create a new macro named **`opc4-port-switch`**.
-2. Paste the contents of `opc4-port-switch.js`. No edits are needed. Optionally
-   set port names in `CONFIG`; see [Configuration reference](#6-configuration-reference).
-3. Save it and **turn it on**.
-4. The log should show:
-   ```
-   [OPC4 switch] Panel "OPC4 Ports" saved to the Control Panel
-   ```
-   and, if the heartbeat monitor is running:
-   ```
-   [OPC4 switch] OPC4 reports active port 1
-   ```
+Request credentials through the Ochno support portal, or create them in Ochno Operated if you have access.
 
-### Step 5: Test
+## 7. Installation
 
-1. On the touch panel, open the **Control Panel**, then **OPC4 Ports**.
-2. Tap a port. The status line shows `Switching to port N...`, then
-   `Switched to port N`. Within a few seconds the highlight follows the OPC4's own
-   report.
-3. Tap your original port again to switch back.
+### 7.1 Create the opc4-secrets macro
 
-### Updating later
+| Step | Action |
+|---|---|
+| 1 | Open the Cisco web interface and go to **Customization → Macro Editor**. If you are asked to enable macros, choose **Yes**. |
+| 2 | Choose **Create new macro**. Name it exactly `opc4-secrets` (the name must match). |
+| 3 | Paste the full content of `opc4-secrets.js`. |
+| 4 | Fill in `clientId`, `clientSecret`, and either `hubId` or `hubSerial`. See the example below. |
+| 5 | Press **Save**. **Leave the macro switched off.** |
 
-- **New code:** replace the contents of `opc4-port-switch` and save. The secrets
-  macro is untouched.
-- **New credentials:** edit `opc4-secrets`, then restart `opc4-port-switch` (turn
-  it off and on) so it reads the new values.
+```
+export const OPC4_API = {
+  clientId: '<Client ID>',
+  clientSecret: '<Client Secret>',
+  hubId: '',
+  hubSerial: '<OPC4 serial number>',
+};
+```
 
----
+### 7.2 Create the opc4-port-switch macro
 
-## 6. Configuration reference
+| Step | Action |
+|---|---|
+| 1 | In the Macro Editor, choose **Create new macro**. Name it `opc4-port-switch`. |
+| 2 | Paste the full content of `opc4-port-switch.js`. No changes are needed. |
+| 3 | Optional: adjust `CONFIG` at the top of the macro. See section 8. |
+| 4 | Press **Save** and switch the macro **on**. |
+| 5 | Check the log at the bottom of the Macro Editor. It should show: `[OPC4 switch] Panel "OPC4 Ports" saved to the Control Panel` |
 
-### `opc4-secrets` (per codec)
+### 7.3 Test
+
+| Step | Action |
+|---|---|
+| 1 | On the touch panel, open the **Control Panel** and tap **OPC4 Ports**. |
+| 2 | Tap a port. The status line shows *Switching to port N...*, then *Switched to port N*. |
+| 3 | Check that the OPC4 has switched, and that the tapped button is lit up. |
+| 4 | Tap the original port to switch back. |
+| 5 | If you entered only the serial number, the log shows `Hub <serial> has id <id> - put this in opc4-secrets as hubId`. Copy the ID into `opc4-secrets` as `hubId`, then switch `opc4-port-switch` off and on. |
+
+## 8. Configuration reference
+
+### 8.1 opc4-secrets (per room)
 
 | Key | Required | Description |
 |---|---|---|
-| `clientId` | yes | API client ID from Ochno Operated |
-| `clientSecret` | yes | API client secret |
-| `hubId` | one of the two | Hub ID in Ochno Operated. Fastest option, and needs only the `hubs:write` scope. |
-| `hubSerial` | one of the two | OPC4 serial number. Used to look the hub ID up when `hubId` is empty. Needs `hubs:read`. |
+| `clientId` | Yes | Ochno Operated API Client ID |
+| `clientSecret` | Yes | Ochno Operated API Client Secret |
+| `hubId` | One of `hubId` / `hubSerial` | Hub ID of the OPC4 in Ochno Operated. Recommended. |
+| `hubSerial` | One of `hubId` / `hubSerial` | OPC4 serial number. Used to look up the hub ID when `hubId` is empty. |
 
-### `CONFIG` in `opc4-port-switch` (same on every codec)
+### 8.2 CONFIG in opc4-port-switch (same for all rooms)
 
 | Key | Default | Description |
 |---|---|---|
-| `apiBaseUrl` | `https://operated.ochno.com` | API address |
-| `apiScope` | `hubs:read hubs:write` | Scopes requested at login. **Must be sent**: without it the API answers `Invalid scope`. Use `hubs:write` alone if `hubId` is set and the client only has that scope. |
-| `panelName` | `OPC4 Ports` | Panel title on the Control Panel |
-| `panelIcon` | `Input` | Panel icon. Any RoomOS panel icon name works. |
-| `ports` | `[1, 2, 3, 4]` | Ports shown as buttons, e.g. `[1, 2]` for a room that uses only two |
-| `portLabels` | `{}` | Button names, e.g. `{ 1: 'Laptop', 2: 'Table HDMI' }` |
-| `showNoneButton` | `true` | Show the **None** button (no active port) |
-| `statusWidgetId` | `opc_status` | Widget the heartbeat monitor fills; used for the highlight |
-| `statusPollSeconds` | `2` | How often the highlight is refreshed from `opc_status` |
-| `requestTimeoutSeconds` | `10` | Timeout for each API call |
-| `debug` | `true` | Extra log lines |
+| `apiBaseUrl` | `https://operated.ochno.com` | Ochno Operated API address |
+| `apiScope` | `hubs:read hubs:write` | Permissions requested at login. Must match the API client's permissions. |
+| `panelName` | `OPC4 Ports` | Panel name on the Control Panel |
+| `panelIcon` | `Input` | Panel icon (any RoomOS panel icon name) |
+| `ports` | `[1, 2, 3, 4]` | Ports shown as buttons, for example `[1, 2]` |
+| `portLabels` | `{}` | Button names, for example `{ 1: 'Laptop', 2: 'Table HDMI' }` |
+| `showNoneButton` | `true` | Show the **None** button |
+| `statusWidgetId` | `opc_status` | Status widget filled by the OPC4 Heartbeat Monitor |
+| `statusPollSeconds` | `2` | How often the lit-up button is refreshed from the Heartbeat Monitor |
+| `requestTimeoutSeconds` | `10` | Timeout for each request to Ochno Operated |
+| `debug` | `true` | Extra lines in the macro log |
 
-### Widget IDs (do not rename)
+### 8.3 Widget IDs
 
-| ID | What it is |
+| ID | Description |
 |---|---|
-| `opc4_port_switch` | The panel |
-| `opc_port_select` | The port buttons. Values `1`–`4`, `0` = None. |
+| `opc4_port_switch` | The OPC4 Ports panel |
+| `opc_port_select` | The port buttons. Values `1`–`4`, and `0` for None. |
 | `opc_switch_msg` | The status line |
 
-**Using your own widget.** The macro reacts to *any* widget with the ID
-`opc_port_select`, including one you build yourself in the UI Extensions Editor.
-A Group Button with values `1`–`4` (and `0` for None) works on the home screen or
-in your own panel. Note that the macro still saves its own **OPC4 Ports** panel
-at start.
+Do not rename these IDs.
 
----
+**Using your own button layout:** the macro responds to any widget with the ID `opc_port_select`. You can build your own Group Button with this ID in the UI Extensions Editor, for example on the home screen, using the values `1`–`4` (and `0` for None). The OPC4 Ports panel is still created when the macro starts.
 
-## 7. Using the panel
+## 9. Using the panel
 
-| What you see | Meaning |
+| Panel shows | Meaning |
 |---|---|
-| A port is highlighted | The OPC4 reports that port as active |
-| **None** is highlighted | The OPC4 reports no active port |
-| Nothing highlighted | No report from the OPC4 yet. The heartbeat monitor is not running, or the OPC4 has not sent port information. |
-| `Switching to port N...` | The request is on its way |
-| `Switched to port N` | The OPC4 accepted the switch |
+| A port is lit up | The OPC4 reports that port as active |
+| **None** is lit up | No port is active |
+| Nothing is lit up | No status yet: no tap since the macro started, and no status from the Heartbeat Monitor |
+| *Switching to port N...* | The request is being sent |
+| *Switched to port N* | The OPC4 has switched |
+| *Could not reach the switching service. Please try again.* | The Cisco device cannot reach Ochno Operated |
+| *The OPC4 is not responding. Please try again shortly.* | The OPC4 is offline or did not answer in time |
+| *Port switching is not set up correctly. Please contact IT support.* | Credentials, permissions or OPC4 details are wrong |
+| *Could not switch the port. Please try again.* | Unexpected error |
 
-**Failure messages.** The panel shows a plain-language message. The highlight
-returns to the real port. The technical detail goes only to the macro log, as
-`Failed (<kind>): ...` (see [section 9](#9-log-messages-and-troubleshooting)).
+**Behaviour:**
 
-| Panel message | Kind in log | Cause |
+- One request is sent at a time. If a user taps several buttons quickly, only the last choice is sent after the current request.
+- If a switch fails, the lit-up button returns to the port that is really active.
+- Switching to a port with nothing connected is allowed. The display then shows no picture.
+
+## 10. Troubleshooting
+
+Open **Customization → Macro Editor** and look at the log. All lines from this integration start with `[OPC4 switch]`. Failures are logged as `Failed (<type>): <detail>`, where the type is `network`, `device`, `setup` or `other`.
+
+| Symptom or log line | Cause | Solution |
 |---|---|---|
-| *Could not reach the switching service. Please try again.* | `network` | The codec cannot reach `operated.ochno.com` (no internet, firewall, DNS, timeout), or the login service had a server error |
-| *The OPC4 is not responding. Please try again shortly.* | `device` | The API answered 5xx to the switch: the OPC4 is offline or did not answer in time |
-| *Port switching is not set up correctly. Please contact IT support.* | `setup` | Missing or wrong credentials, missing scope, hub not found, or no access to the hub (400 / 401 / 403 / 404) |
-| *Could not switch the port. Please try again.* | `other` | Anything else |
+| OPC4 Ports is not on the Control Panel | Macro off, or RoomOS too old | Switch `opc4-port-switch` on. Check the RoomOS version (11.14.2.3 or later). |
+| Error about `./opc4-secrets` when the macro starts | Secrets macro missing or wrongly named | Create `opc4-secrets` with exactly that name. If the error remains, switch `opc4-secrets` on as well; it only holds values. |
+| `WARNING: clientId / clientSecret missing` | Secrets not filled in | Fill in `opc4-secrets`, then switch `opc4-port-switch` off and on. |
+| `WARNING: set hubId or hubSerial` | OPC4 identity missing | Add `hubId` or `hubSerial` to `opc4-secrets`. |
+| `Failed (network): ...` | No connection to `operated.ochno.com` | Check internet access, firewall (TCP 443), proxy, DNS and the device clock. |
+| `Failed (setup): Login failed: HTTP 400 ... Invalid scope` | API client lacks a permission | Give the client `hubs:write` and `hubs:read`, or set `apiScope` to match the client. |
+| `Failed (setup): Login failed: HTTP 401` or `client not found` | Wrong Client ID or Client Secret | Check the values in `opc4-secrets`. |
+| `Failed (setup): HTTP 403` | API client has no access to this OPC4 | Check that the OPC4 belongs to the same organisation as the API client. |
+| `Failed (setup): Hub with serial ... not found` | Wrong serial number, or OPC4 not visible to this client | Check the serial number, or use `hubId`. |
+| `Failed (device): HTTP 408` or `HTTP 5xx` | OPC4 offline or not answering | Check that the OPC4 is powered, connected and online in Ochno Operated. |
+| `Could not enable HttpClient` | Setting locked by the organisation | Set **HttpClient → Mode = On** manually. |
+| Display is black after switching | Nothing connected to that port | Choose the port that is in use. |
+| Lit-up button does not follow changes made on the OPC4 | Heartbeat Monitor not installed or not receiving data | Install and check the OPC4 Heartbeat Monitor. Switching still works. |
 
-**Fast taps.** One request is sent at a time. Taps made while a request is
-running are not all sent: only the last one is, once the current request
-finishes.
+**Testing the connection from a computer on the same network:**
 
-**Empty ports.** The OPC4 accepts switching to a port with nothing connected.
-The screen then shows no picture. This was seen in testing.
+```
+Test-NetConnection operated.ochno.com -Port 443
+```
 
----
+**When contacting Ochno support**, include:
 
-## 8. Ochno Operated API reference
+- the Cisco device model and RoomOS version;
+- the OPC4 serial number;
+- the `[OPC4 switch]` lines from the macro log.
 
-The full spec is `monorepo/doc/generated/openapi.json` ("Ochno Operated API").
-The calls the macro uses are below. They are handy for testing with `curl` or
-Postman.
+Do not send the Client Secret.
 
-### Log in (client credentials)
+## 11. Security
+
+- The Client Secret is stored in the `opc4-secrets` macro. **Anyone with admin access to the Cisco device can read it.** Limit admin access to the device.
+- Use one API client per customer, limited to that customer's hubs and to the permissions in section 6.
+- Rotate the Client Secret if it has been shared (for example by email or in a ticket), or when a device is decommissioned. Then update `opc4-secrets`.
+- The macro never writes the Client Secret or login tokens to the log.
+- The integration only sends switch requests to `operated.ochno.com` over HTTPS. No meeting or room content is sent.
+
+## 12. Limitations
+
+- **Internet access is required.** If the internet or Ochno Operated is unavailable, the buttons show a "try again" message. The OPC4 keeps working, and so does the Heartbeat Monitor.
+- **UC / BYOD mode** cannot be switched from the touch panel.
+- **Personal mode** is not supported. **Microsoft Teams Rooms mode**: test first.
+- The OPC4 Ports panel is recreated each time the macro starts. Change the layout in `CONFIG`, not in the UI Extensions Editor.
+
+## 13. Updating
+
+| Change | Action |
+|---|---|
+| New macro version | Replace the content of `opc4-port-switch` and save. `opc4-secrets` is not affected. |
+| New credentials | Edit `opc4-secrets`, then switch `opc4-port-switch` off and on. |
+| Different OPC4 | Update `hubId` / `hubSerial` in `opc4-secrets`, then switch `opc4-port-switch` off and on. |
+
+## 14. Removing the integration
+
+| Step | Action |
+|---|---|
+| 1 | Switch off and delete the `opc4-port-switch` macro. |
+| 2 | Delete the `opc4-secrets` macro. |
+| 3 | In **Customization → UI Extensions Editor**, delete the **OPC4 Ports** panel. |
+| 4 | Disable the API client in Ochno Operated if it is no longer used. |
+
+## 15. Appendix: Ochno Operated API calls
+
+For reference and testing (for example with Postman). The macro makes these calls automatically.
+
+**Log in (client credentials)**
 
 ```
 POST https://operated.ochno.com/identity/oauth/v2/token
 Content-Type: application/x-www-form-urlencoded
 
-grant_type=client_credentials&client_id=<id>&client_secret=<secret>&scope=hubs:read hubs:write
+grant_type=client_credentials&client_id=<Client ID>&client_secret=<Client Secret>&scope=hubs:read hubs:write
 ```
 
-The response:
+The reply contains `access_token`, valid for 1 hour. The `scope` parameter is required.
 
-```json
-{ "token_type": "Bearer", "access_token": "...", "access_expires_in": "2026-12-11T10:56:54.201Z", "scope": ["hubs:read","hubs:write"] }
-```
-
-- The token is valid for **1 hour**.
-- The macro reuses it and logs in again 5 minutes before it expires, or
-  immediately when the API answers `401`.
-- Leaving out `scope` returns `400 Invalid scope`.
-
-### List hubs (to find the hub ID)
+**Find the hub ID**
 
 ```
 GET https://operated.ochno.com/api/hubs/v1
-Authorization: Bearer <token>             (scope hubs:read)
+Authorization: Bearer <access_token>
 ```
 
-This returns an array of `{ id, name, serialNumber, accountId, spaceId }`.
+This returns a list of hubs with `id`, `name` and `serialNumber`.
 
-### Read one hub
-
-```
-GET https://operated.ochno.com/api/hubs/v1/{hubId}
-```
-
-The current state is under `data.state`, e.g.
-`{"connected":[1,0,0,0],"active":1,"mtrmode":false}`.
-
-### Switch the port
+**Switch the port**
 
 ```
-PUT https://operated.ochno.com/api/hubs/v1/{hubId}/state
-Authorization: Bearer <token>             (scope hubs:write)
+PUT https://operated.ochno.com/api/hubs/v1/<hub ID>/state
+Authorization: Bearer <access_token>
 Content-Type: application/json
 
-{ "activeport": 2 }                        # 0 = none, 1-4 = port
+{ "activeport": 2 }
 ```
 
-The response is the new state reported by the OPC4:
+`activeport` is `1`–`4` for a port, or `0` for none. The reply contains the new OPC4 state, for example `{"connected":[1,0,0,0],"active":2,...}`.
 
-```json
-{ "connected":[1,0,0,0], "active":2, "mtrmode":false, "adminmode":true, "_meta":{"time":"..."} }
-```
-
-The endpoint also accepts `mtrmode`, but the macro does not use it (see
-[section 1](#1-what-it-does)).
-
-| Status | Meaning |
+| Reply | Meaning |
 |---|---|
 | 200 | Switched |
-| 400 | Invalid body, e.g. a port outside 0–4 |
-| 401 | Token missing or expired. The macro logs in again and retries once. |
-| 403 | The API client lacks `hubs:write`, or has no access to this hub |
-| 5xx | Server or hub problem. For example, the OPC4 is offline or did not answer in time. |
-
----
-
-## 9. Log messages and troubleshooting
-
-Open **Macro Editor**, then the **Log** pane. All lines start with `[OPC4 switch]`.
-
-| Log line | Meaning, and what to do |
-|---|---|
-| `Panel "OPC4 Ports" saved to the Control Panel` | Started correctly |
-| `OPC4 reports active port N` | The highlight is now following the OPC4 |
-| `Request activeport=N` / `Done activeport=N` | A button press and its success |
-| `Got API token, valid until ...` | Logged in to the API |
-| `WARNING: clientId / clientSecret missing in the opc4-secrets macro` | Fill in `opc4-secrets`, then restart `opc4-port-switch` |
-| `WARNING: set hubId or hubSerial in the opc4-secrets macro` | As above |
-| `Failed (setup): clientId / clientSecret missing in the opc4-secrets macro` | A button was pressed while the secrets are empty. Fill in `opc4-secrets`. |
-| Error about module `./opc4-secrets` not found when the macro starts | The secrets macro is missing or not named exactly `opc4-secrets` |
-| `Failed (setup): Login failed: HTTP 400 ... Invalid scope` | The API client does not have the requested scopes. Change `apiScope`, or the client's scopes. |
-| `Failed (setup): Login failed: HTTP 401` / `404 client not found` | Wrong client ID or secret |
-| `Failed (setup): HTTP 403 ...` | The client lacks `hubs:write`, or has no access to this hub |
-| `Failed (setup): Hub with serial ... not found for this API client` | Wrong serial, or the hub belongs to another account |
-| `Failed (network): ...` (timeout or other network error) | The codec cannot reach `operated.ochno.com`. Check firewall, proxy and DNS. |
-| `Failed (device): HTTP 5xx` | The OPC4 is probably offline in Ochno Operated. Check that it is online. |
-| `Could not enable HttpClient` | Turn on `HttpClient Mode` manually: **Settings > Configuration > HttpClient > Mode = On** |
-| No highlight at all | The heartbeat monitor is not running, or the OPC4 sends a plain heartbeat without `active=`. Switching still works. |
-
-**Quick network check from a PC on the same network as the codec:**
-
-```powershell
-Test-NetConnection operated.ochno.com -Port 443
-```
-
----
-
-## 10. Security
-
-- **Where the secret is.** The client secret sits in the `opc4-secrets` macro.
-  **Anyone with admin access to the codec can read it.** RoomOS has no separate
-  secret store for macros.
-- **Limit what the client can reach.** Use one API client per customer, with
-  only that customer's hubs and only the scopes it needs (`hubs:write`, plus
-  `hubs:read` if the macro finds the hub by serial). Test clients that see many
-  hubs must not be installed on customer codecs.
-- **Rotate the secret** if it has been shared (by email, in chat, in a ticket)
-  or when a codec leaves your control.
-- **Never commit real credentials.** Keep filled-in copies as `*.local.js`; git
-  ignores them.
-- **Where data goes.** All traffic is HTTPS to `operated.ochno.com`. The macro
-  sends no other data.
-
----
-
-## 11. Limits and known behaviour
-
-- **Needs the internet and the Ochno cloud.** If either is down, the buttons
-  show a failure message. Heartbeat monitoring is unaffected, because it only uses
-  the local network.
-- **Highlight speed** depends on the OPC4 status report. The OPC4 reports on
-  every change, so the highlight usually follows within a few seconds. The
-  status line confirms the switch right away.
-- **UC / BYOD cannot be switched from the panel** (not supported in Cisco rooms).
-- **Personal mode / MTR mode codecs:** the same limits as the heartbeat monitor
-  apply (see `README.md`, *Requirements and restrictions*).
-
----
-
-## 12. Removing it
-
-1. Turn off and delete the `opc4-port-switch` macro.
-2. Delete the `opc4-secrets` macro.
-3. In the UI Extensions Editor, delete the **OPC4 Ports** panel (`opc4_port_switch`).
-4. Delete or disable the API client in Ochno Operated if it is no longer needed.
-
----
-
-## 13. Test status
-
-| Test | Result |
-|---|---|
-| Mock codec + mock API (panel, switching, None, fast taps, failure messages per kind, token reuse, 401 retry) | 14 of 14 passed |
-| Real Ochno API: login, hub lookup, read state | Works |
-| Real Ochno API: switch EDID Tester 1 → 2 → 1 | Works, 126–177 ms |
-| Full macro on a real codec | **Not done yet** |
-
-Points to confirm on the first real codec:
-- the panel layout, including the None button on a second row;
-- the longer failure messages fit in the status line;
-- the codec can reach `operated.ochno.com`;
-- the import from the inactive `opc4-secrets` macro works on that RoomOS version.
-
----
-
-## 14. Alternative without internet access (firmware change)
-
-For sites where the codec may not reach the internet, the OPC4 would have to
-fetch the command itself. It already has the codec's address and login:
-
-1. The macro writes the requested port to a hidden widget, e.g. `opc_request` =
-   `active=2,id=17`.
-2. New OPC4 firmware (`opc4_fw/.../network/cisco_service.c`) reads that widget
-   every 1–2 s with `/getxml`. When `id` changes, it switches the port and
-   reports its status as usual.
-
-| | Cloud API (this feature) | LAN polling (firmware change) |
-|---|---|---|
-| Firmware change | none | yes, new release |
-| Internet at site | needed | not needed |
-| Delay | ~0.2 s API call | up to the poll interval |
-| Credentials on codec | API client secret | nothing new |
-| Available | now | after a firmware release |
+| 400 | Invalid request, for example a port outside 0–4 |
+| 401 | Not logged in, or the token has expired |
+| 403 | Missing permission, or no access to this hub |
+| 408 / 5xx | The OPC4 is offline or did not answer |

@@ -12,5 +12,5 @@ export const OPC4_API = {
   clientId: '',        // API client id from Ochno Operated
   clientSecret: '',    // API client secret from Ochno Operated
   hubId: '',           // Hub id (fastest). Leave empty to look it up by serial
-  hubSerial: '',       // OPC4 serial number, e.g. O44084323DD2EE
+  hubSerial: '',       // OPC4 serial number, from the OPC4 label or Ochno Operated
 };

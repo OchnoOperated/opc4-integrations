@@ -391,6 +391,7 @@ Options: `-Transport Widget|Message`, `-MessagePrefix`, `-RegisterPeripheral`, `
 | `opc4-secrets.js` | Template for the inactive macro that holds the API credentials for `opc4-port-switch` |
 | `PORT-SWITCH.md` | Full technical guide for port switching |
 | `PORT-SWITCH-USER-GUIDE.md` | Plain-language guide to the port buttons for room users and facility staff |
+| `SUPPORT-PORT-SWITCH-CISCO.md` | Short step-by-step setup guide for port switching (support page) |
 
 ### Product support
 
