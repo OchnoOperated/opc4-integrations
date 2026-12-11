@@ -28,6 +28,12 @@ import xapi from 'xapi';
  *
  * Payload format (unchanged from the spec):
  *   alive=<0-255>[,connected=<0-15>][,active=<0-4>][,mode=uc|byod]
+ *
+ * OPC4 side: the general HTTP reporter (config.httpreporter over MQTT) sends
+ * the Widget or Message body above to http://<codec>/putxml. It is HTTP only,
+ * so set NetworkServices HTTP Mode to HTTP+HTTPS. Ready-made configurations:
+ * opc4-config/*.json, explained in OPC4-FIRMWARE-CONFIG.md. Keep
+ * heartbeatIntervalSeconds below equal to the reporter's heartbeatInterval.
  */
 
 // ---------------------------------------------------------------------------
@@ -40,7 +46,7 @@ const CONFIG = {
 
   transports: {
     message: true,     // listen for xCommand Message Send
-    widget: true,      // read the opc_status widget (current firmware)
+    widget: true,      // read the opc_status widget (widget body / old firmware)
     peripheral: false, // watch Peripherals ConnectedDevice with peripheralId
   },
 
@@ -69,7 +75,7 @@ const CONFIG = {
   statusPanelIcon: 'Info', // e.g. Info, Lightbulb, Helpdesk, Tv, Laptop
 
   // Heartbeat supervision
-  heartbeatIntervalSeconds: 30,
+  heartbeatIntervalSeconds: 30, // must match httpreporter.heartbeatInterval on the OPC4
   missedHeartbeatThreshold: 2,
   timeoutGraceSeconds: 5,
   watchdogSeconds: 5,

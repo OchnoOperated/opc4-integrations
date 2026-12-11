@@ -24,9 +24,10 @@ One macro file, no manual UI work: the macro creates any panel it needs by itsel
 2. Paste the whole content of `opc4-heartbeat-monitor.js`.
 3. Optional: change the `CONFIG` block at the top (see [section 5](#5-all-configuration-options)). For a visible panel set `showStatusPanel: true`.
 4. **Save** and switch the macro **on**.
-5. Check the log: `Starting OPC4 heartbeat monitor v2`, followed by heartbeats such as `Heartbeat received via widget: seq=81 (ok)`.
+5. On the OPC4, configure the HTTP reporter with a payload from `opc4-config/` (codec address + Base64 login). See `OPC4-FIRMWARE-CONFIG.md`.
+6. Check the log: `Starting OPC4 heartbeat monitor v2`, followed by heartbeats such as `Heartbeat received via widget: seq=81 (ok)`.
 
-That is all. With the default settings the macro works with the current OPC4 firmware and creates nothing visible.
+That is all. With the default settings the macro works with both the old Cisco firmware settings and the new HTTP reporter, and creates nothing visible.
 
 ---
 
@@ -53,9 +54,9 @@ Create a dedicated local user on the codec that only the OPC4 uses, with the low
 
 | OPC4 sends via | Role for the OPC4 user |
 | --- | --- |
-| Widget (current firmware) | **RoomControl** |
+| Widget body (`opc4-reporter-widget.json`) | **RoomControl** |
 | Peripheral heartbeat (optional) | **RoomControl** |
-| Message Send (future firmware) | **Integrator** |
+| Message body (`opc4-reporter-message.json`) | **Integrator** |
 
 Do **not** give the OPC4 an Admin account. RoomControl can only operate UI extensions and room controls; it cannot change configuration, read call history or install macros. Roles per command can be checked in the RoomOS xAPI reference (roomos.cisco.com) for the codec's software version.
 
@@ -63,7 +64,7 @@ Do **not** give the OPC4 an Admin account. RoomControl can only operate UI exten
 
 | Setting | Value | Why |
 | --- | --- | --- |
-| `NetworkServices HTTP Mode` | `HTTPS` (recommended) or `HTTP+HTTPS` | The OPC4 posts to `https://<codec>/putxml` |
+| `NetworkServices HTTP Mode` | `HTTP+HTTPS` | The OPC4 HTTP reporter posts to `http://<codec>/putxml`; it does not support HTTPS |
 | `Macros Mode` | `On` | Lets the macro run (the Macro Editor offers to switch it on; `deploy-macro.ps1` does it) |
 | `HttpClient Mode` | `On`, only if alerts go to a webhook | Set automatically by the macro when `teamsMsgUrl` is filled in |
 
@@ -71,7 +72,7 @@ Do **not** give the OPC4 an Admin account. RoomControl can only operate UI exten
 
 | From → To | Port | When |
 | --- | --- | --- |
-| OPC4 → codec | TCP 443 (HTTPS) or 80 (HTTP) | Always |
+| OPC4 → codec | TCP 80 (HTTP), or the port in the reporter URL | Always |
 | Installer PC → codec | TCP 443 / 80 | During installation only |
 | Codec → webhook (Teams, Power Automate...) | TCP 443 | Only if `teamsMsgUrl` is set |
 
@@ -80,7 +81,7 @@ Do **not** give the OPC4 an Admin account. RoomControl can only operate UI exten
 Only a Control Hub admin can create local users: **Control Hub → Devices → (device) → Support → Launch Local Device Controls → Users → Create User**. From RoomOS 11.27.2.0 a new user must change the default passphrase at first login, so log in once as the OPC4 user and set its password before configuring the OPC4. Macros can also be pushed from Control Hub (shared-mode devices only).
 
 **Security recommendations**
-- Use HTTPS between OPC4 and codec; plain HTTP sends the OPC4 password in clear text on the network.
+- The OPC4 reporter uses plain HTTP, so its login (Basic, only Base64-encoded) and the payload are not encrypted. Keep the OPC4 and codec on a trusted network or VLAN, and give the OPC4 user only the RoomControl role (Integrator for the Message body).
 - One OPC4 user per codec with a strong password; never reuse the admin password.
 - Remove the installer's temporary accounts / passwords after installation if they were created only for this.
 
@@ -132,7 +133,7 @@ Check the version: web interface → **Home**, or `xStatus SystemUnit Software V
 | Macros run as **Admin** by default | Do not lower the macro's role (`Macros Macro Roles`): webhook alerts (`HttpClient Post`) and the clean-up of the old helper macro (`Macros Macro Remove`) need Admin |
 | Webhook over plain `http://` | Needs `HttpClient AllowHTTP: True`. A self-signed HTTPS certificate needs `HttpClient AllowInsecureHTTPS: True`. A normal public HTTPS webhook (Teams, Power Automate) needs nothing extra. |
 | HttpClient handles one request at a time | Alerts are sent one by one; an alert that fails is logged, not retried |
-| Plain HTTP between OPC4 and codec | Needs `NetworkServices HTTP Mode: HTTP+HTTPS` (default is HTTPS only) |
+| Plain HTTP between OPC4 and codec | Required by the OPC4 HTTP reporter. Needs `NetworkServices HTTP Mode: HTTP+HTTPS` (default is HTTPS only) |
 | `deploy-macro.ps1` runtime restart | Restarts all macros on the codec for a few seconds |
 | RoomOS 11.14.2.3 known issue | Saving macros via the API needed `Transpile: False` on that release. If `deploy-macro.ps1` fails there, paste the macro in the Macro Editor instead. |
 
@@ -201,16 +202,18 @@ Set `showStatusPanel: false` and delete the "OPC4 Status" panel (`opc4_hb_v2_sta
 
 A macro cannot receive HTTP requests, so the OPC4 POSTs an xAPI command to `/putxml` and the macro picks it up. Three paths are supported and can be on at the same time.
 
+On the OPC4, the body is set with the general **HTTP reporter** (`config.httpreporter`, sent over MQTT). Ready-made configurations are in `opc4-config/`, and `OPC4-FIRMWARE-CONFIG.md` explains them and how they replace the old `cisco...` settings.
+
 | Transport | OPC4 sends | Minimum user role | Notes |
 | --- | --- | --- | --- |
-| **Widget** (current firmware, default on) | `UserInterface Extensions Widget SetValue`, widget `opc_status` | RoomControl | Works today. The macro reads the widget every second (`widgetPollSeconds`). The widget holds only the latest value, so two updates within one second overwrite each other; heartbeat detection and the final status are not affected. After reading a value, and once the widget has been quiet for 3 s, the macro marks it as read (`read:alive=5,...`), so a heartbeat that repeats exactly the same text is still detected. See [Reliability](#reliability). |
-| **Message** (recommended, default on) | `Message Send`, text `opc4:<payload>` | Integrator | Instant, nothing is lost, no widget needed. Needs an OPC4 firmware change. |
+| **Widget** (default on, same command as the old firmware) | `UserInterface Extensions Widget SetValue`, widget `opc_status` | RoomControl | Works today. The macro reads the widget every second (`widgetPollSeconds`). The widget holds only the latest value, so two updates within one second overwrite each other; heartbeat detection and the final status are not affected. After reading a value, and once the widget has been quiet for 3 s, the macro marks it as read (`read:alive=5,...`), so a heartbeat that repeats exactly the same text is still detected. See [Reliability](#reliability). |
+| **Message** (recommended, default on) | `Message Send`, text `opc4:<payload>` | Integrator | Instant, nothing is lost, no widget needed. Use `opc4-config/opc4-reporter-message.json` on the OPC4. |
 | **Peripheral** (optional, default off) | `Peripherals Connect` once, then `Peripherals HeartBeat` | RoomControl | RoomOS tracks liveness itself and lists the OPC4 under Peripherals / Control Hub. Carries no port/mode data, so combine with Widget or Message. Set `transports.peripheral: true` and `peripheralId`. |
 
 Example `/putxml` bodies:
 
 ```xml
-<!-- Widget (current firmware) -->
+<!-- Widget -->
 <Command><UserInterface><Extensions><Widget><SetValue>
   <WidgetId>opc_status</WidgetId><Value>alive=4,connected=4,active=0,mode=uc</Value>
 </SetValue></Widget></Extensions></UserInterface></Command>
@@ -234,7 +237,7 @@ Comma-separated `key=value` pairs:
 | `active=<0-4>` | Active port, `0` = none. |
 | `mode=uc\|byod` | UC or BYOD mode (shown in capitals on the panel). |
 
-A plain heartbeat is just `alive=N`; the status fields are sent when something changes.
+With the ready-made configurations in `opc4-config/` every heartbeat carries the full status. If the OPC4 is set up with a separate `heartbeatBodyTemplate`, a heartbeat is just `alive=N` and the status fields are only sent when something changes.
 
 ---
 
@@ -278,7 +281,7 @@ Everything is in the `CONFIG` block at the top of the macro.
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `heartbeatIntervalSeconds` | `30` | How often the OPC4 sends a heartbeat |
+| `heartbeatIntervalSeconds` | `30` | How often the OPC4 sends a heartbeat. Must match `heartbeatInterval` in the OPC4 reporter configuration. |
 | `missedHeartbeatThreshold` | `2` | Heartbeats that may be missed before alerting |
 | `timeoutGraceSeconds` | `5` | Extra margin |
 | `watchdogSeconds` | `5` | How often the timeout is checked |
@@ -340,12 +343,12 @@ The macro is built to run unattended for months:
 
 ## 8. Status after a restart
 
-Heartbeats only contain `alive=N`; ports and mode are sent only when they change. After a macro restart or codec reboot the macro therefore starts from the defaults (Active Port, Connected Ports, Mode and State `N/A`, Updated At `Waiting for update`):
+With the ready-made OPC4 configurations every heartbeat contains the full status, so the panel is complete within one heartbeat (about 30 s) after a restart. The rest of this section applies when the OPC4 sends heartbeats with only `alive=N` (a separate `heartbeatBodyTemplate`); then ports and mode are sent only when they change. After a macro restart or codec reboot the macro therefore starts from the defaults (Active Port, Connected Ports, Mode and State `N/A`, Updated At `Waiting for update`):
 
 - **State** and **Updated At** update with the first heartbeat (within about 30 s).
 - **Active Port**, **Connected Ports** and **Mode** update with the next status change from the OPC4. If the last value the OPC4 wrote to `opc_status` contained the status, it is used straight away.
 - Nothing is restored from earlier sessions. An older version did that and could keep showing e.g. ports `1, 4` while nothing was connected; its helper macro `opc4_heartbeat_state` is removed automatically on start.
-- Best long-term fix on the OPC4 side: send the full status in every heartbeat (`alive=N,connected=..,active=..,mode=..`). The panel is then complete within 30 s of any restart.
+- Fix on the OPC4 side: remove `heartbeatBodyTemplate` from the reporter configuration (or set it to `""`), so every heartbeat carries the full status.
 
 ---
 
@@ -387,6 +390,9 @@ Options: `-Transport Widget|Message`, `-MessagePrefix`, `-RegisterPeripheral`, `
 | `opc4-heartbeat-panel.xml` | Example panel to import if you build your own UI (optional) |
 | `INTEGRATION.md` | Short guide for integrators on using the OPC4 data |
 | `SETUP-GUIDE.md` | Short step-by-step setup guide for clients |
+| `OPC4-FIRMWARE-CONFIG.md` | OPC4 HTTP reporter configuration for Cisco: old vs new settings, building the payload |
+| `opc4-config/opc4-reporter-widget.json` | OPC4 reporter configuration, Widget body (RoomControl user) |
+| `opc4-config/opc4-reporter-message.json` | OPC4 reporter configuration, Message body (Integrator user) |
 
 ### Product support
 

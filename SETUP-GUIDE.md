@@ -16,8 +16,8 @@ This macro lets your Cisco video system check that the Ochno OPC4 is alive. It r
    Web interface → **Users** → add a new user (e.g. `opc4`) with the role **RoomControl** only and a strong password. Do not use an Admin account for the OPC4.
    Webex cloud-registered device: Control Hub → Devices → your device → Support → **Launch Local Device Controls** → Users. Log in once as the new user to set its password (required from RoomOS 11.27).
 
-2. **Allow HTTPS access.**
-   Web interface → **Settings** → `NetworkServices` → `HTTP Mode` = **HTTPS**.
+2. **Allow HTTP access.**
+   Web interface → **Settings** → `NetworkServices` → `HTTP Mode` = **HTTP+HTTPS**. The OPC4 sends over plain HTTP (port 80), so keep it on a trusted network.
 
 3. **Install the macro.**
    Web interface → **Customization** → **Macro Editor** → **Create new macro** → name it `opc4_heartbeat_monitor` → paste the full content of `opc4-heartbeat-monitor.js`.
@@ -30,9 +30,9 @@ This macro lets your Cisco video system check that the Ochno OPC4 is alive. It r
 
 5. **Save and enable.** Press **Save** and switch the macro toggle **on**.
 
-6. **Connect the OPC4.** In the OPC4 settings, enter the Cisco device IP address and the `opc4` user and password from step 1.
+6. **Connect the OPC4.** Take `opc4-config/opc4-reporter-widget.json`, replace `CODEC-IP` with the Cisco device IP address, and replace `BASE64-OF-USERNAME:PASSWORD` with the Base64 of `opc4:<password>` from step 1. In PowerShell: `[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('opc4:YourPassword'))`. Send it to the OPC4 over MQTT on `hub/i/<hub-serial-number>/sys`. Details: `OPC4-FIRMWARE-CONFIG.md`.
 
-7. **Check it works.** In the Macro Editor log you should see, within about 30 seconds:
+7. **Check it works.** The OPC4 starts sending 60 seconds after its network comes up. In the Macro Editor log you should then see, within about 30 seconds:
    `Heartbeat received via widget: seq=... (ok)`
    With the panel enabled, open the **Control Panel** on the touch panel → **OPC4 Status**.
 

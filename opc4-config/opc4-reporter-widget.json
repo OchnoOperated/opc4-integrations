@@ -1,0 +1,15 @@
+{
+  "config": {
+    "httpreporterenabled": true,
+    "httpreporterreset": true,
+    "httpreporter": {
+      "url": "http://CODEC-IP/putxml",
+      "heartbeatInterval": 30,
+      "headers": {
+        "Content-Type": "text/xml",
+        "Authorization": "Basic BASE64-OF-USERNAME:PASSWORD"
+      },
+      "bodyTemplate": "<Command><UserInterface><Extensions><Widget><SetValue><WidgetId>opc_status</WidgetId><Value>alive={{sequence}},connected={{connected}},active={{active}},mode={{mode}}</Value></SetValue></Widget></Extensions></UserInterface></Command>"
+    }
+  }
+}
