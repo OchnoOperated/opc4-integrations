@@ -397,3 +397,22 @@ Options: `-Transport Widget|Message`, `-MessagePrefix`, `-RegisterPeripheral`, `
 ### Product support
 
 Message Send, Widget SetValue, Panel Save and Peripherals commands are available on Room Bar, Room Bar Pro, Codec EQ, Codec Pro / Pro G2, Room 70 G2, Room Panorama, Board Pro (G2) and Desk Series (RoomOS xAPI reference, roomos.cisco.com).
+
+## Links
+
+| Resource | Link |
+| --- | --- |
+| Ochno website | https://www.ochno.com |
+| Ochno support | https://www.ochno.com/support |
+| Knowledge base | https://www.ochno.com/knowledge_base |
+| Contact Ochno | https://www.ochno.com/contact |
+| Ochno Operated (cloud portal) | https://operated.ochno.com |
+| Ochno Operated API documentation (OpenAPI / Swagger) | https://operated.ochno.com/doc/swagger/ |
+| Ochno Operated API specification (OpenAPI JSON) | https://operated.ochno.com/doc/swagger.json |
+| This repository | https://github.com/OchnoOperated/opc4-integrations |
+| Cisco RoomOS xAPI reference | https://roomos.cisco.com/xapi |
+| Cisco RoomOS macros (developer guide) | https://roomos.cisco.com/doc/TechDocs/MacroTutorial |
+
+---
+
+Ochno OPC4 Integrations | https://www.ochno.com | Support: https://www.ochno.com/support

@@ -41,3 +41,20 @@ Cisco documents:
 | [cisco/opc4-config/](cisco/opc4-config/) | Ready-made OPC4 payloads (widget and message) |
 
 [Back to all features](../README.md)
+
+## Links
+
+| Resource | Link |
+| --- | --- |
+| Ochno website | https://www.ochno.com |
+| Ochno support | https://www.ochno.com/support |
+| Knowledge base | https://www.ochno.com/knowledge_base |
+| Contact Ochno | https://www.ochno.com/contact |
+| Ochno Operated (cloud portal) | https://operated.ochno.com |
+| Ochno Operated API documentation (OpenAPI / Swagger) | https://operated.ochno.com/doc/swagger/ |
+| Ochno Operated API specification (OpenAPI JSON) | https://operated.ochno.com/doc/swagger.json |
+| This repository | https://github.com/OchnoOperated/opc4-integrations |
+
+---
+
+Ochno OPC4 Integrations | https://www.ochno.com | Support: https://www.ochno.com/support

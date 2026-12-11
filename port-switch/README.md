@@ -27,3 +27,20 @@ Cisco documents:
 | [cisco/USER-GUIDE.md](cisco/USER-GUIDE.md) | Room users: choosing the active input from the touch panel |
 
 [Back to all features](../README.md)
+
+## Links
+
+| Resource | Link |
+| --- | --- |
+| Ochno website | https://www.ochno.com |
+| Ochno support | https://www.ochno.com/support |
+| Knowledge base | https://www.ochno.com/knowledge_base |
+| Contact Ochno | https://www.ochno.com/contact |
+| Ochno Operated (cloud portal) | https://operated.ochno.com |
+| Ochno Operated API documentation (OpenAPI / Swagger) | https://operated.ochno.com/doc/swagger/ |
+| Ochno Operated API specification (OpenAPI JSON) | https://operated.ochno.com/doc/swagger.json |
+| This repository | https://github.com/OchnoOperated/opc4-integrations |
+
+---
+
+Ochno OPC4 Integrations | https://www.ochno.com | Support: https://www.ochno.com/support
