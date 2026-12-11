@@ -43,15 +43,20 @@ without touching the OPC4.
 |---|---|
 | *Switching to port 2...* | Working on it. It normally takes about a second. |
 | *Switched to port 2* | Done |
-| *Switch failed - see macro log* | It didn't work. See the next section. |
+| *Could not reach the switching service. Please try again.* | The room may have lost its internet connection. Try again in a moment. |
+| *The OPC4 is not responding. Please try again shortly.* | The OPC4 box may be off or restarting. Try again in a minute. |
+| *Port switching is not set up correctly. Please contact IT support.* | Something needs fixing by IT. Trying again won't help. |
+| *Could not switch the port. Please try again.* | Something unexpected happened. Try once more. |
 
 ## If something doesn't work
 
 - **The screen is black after switching.** Nothing may be plugged into that
   port, or the device may be asleep. Pick the port your device is connected to.
-- **"Switch failed".** Wait a few seconds and try once more. If it keeps
-  failing, the room may have lost its internet connection, or the OPC4 may be
-  offline. Contact your IT or AV support.
+- **A "try again" message keeps coming back.** Wait a minute and try once
+  more. If it still fails, contact your IT or AV support and tell them the
+  message you saw.
+- **"Please contact IT support".** Contact your IT or AV support. This needs
+  fixing on their side.
 - **I don't see OPC4 Ports.** The feature isn't set up in this room. Contact
   your IT or AV support.
 - **No button is lit up.** You can still switch. The room just isn't receiving

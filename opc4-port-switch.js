@@ -105,11 +105,31 @@ const portName = (p) => (p === 0 ? 'None' : (CONFIG.portLabels[p] || `port ${p}`
 
 // ---------- Ochno Operated API ----------
 
+// Failure kinds, each with a message for the person at the touch panel.
+// The technical detail goes to the macro log only.
+const FRIENDLY = {
+  setup: 'Port switching is not set up correctly. Please contact IT support.',
+  network: 'Could not reach the switching service. Please try again.',
+  device: 'The OPC4 is not responding. Please try again shortly.',
+  other: 'Could not switch the port. Please try again.',
+};
+
+function fail(kind, text) {
+  const e = new Error(text);
+  e.kind = kind;
+  return e;
+}
+
 function httpError(e) {
   const code = e && e.data && e.data.StatusCode;
   let body = '';
   try { body = e.data.Body || ''; } catch (x) { /* ignore */ }
-  return { code: code ? Number(code) : 0, text: code ? `HTTP ${code} ${body}`.trim() : (e.message || String(e)) };
+  const n = code ? Number(code) : 0;
+  let kind = 'other';
+  if (!n) kind = 'network';                       // timeout, DNS, no route, TLS
+  else if (n === 400 || n === 401 || n === 403 || n === 404) kind = 'setup';
+  else if (n >= 500) kind = 'device';             // hub offline or did not answer
+  return { code: n, kind, text: n ? `HTTP ${n} ${body}`.trim() : (e.message || String(e)) };
 }
 
 async function getToken(force) {
@@ -126,11 +146,12 @@ async function getToken(force) {
       Timeout: CONFIG.requestTimeoutSeconds,
     }, body);
   } catch (e) {
-    throw new Error(`Login failed: ${httpError(e).text}`);
+    const err = httpError(e);
+    throw fail(err.kind === 'network' || err.code >= 500 ? 'network' : 'setup', `Login failed: ${err.text}`);
   }
 
   const json = JSON.parse(res.Body);
-  if (!json.access_token) throw new Error('Login failed: no access_token in response');
+  if (!json.access_token) throw fail('setup', 'Login failed: no access_token in response');
   token = json.access_token;
   const exp = Date.parse(json.access_expires_in);
   tokenExpiresAtMs = Number.isFinite(exp) ? exp : Date.now() + 60 * 60 * 1000;
@@ -155,25 +176,26 @@ async function api(method, path, payload) {
     } catch (e) {
       const err = httpError(e);
       if (err.code === 401 && attempt === 0) { dbg('Token rejected, getting a new one'); continue; }
-      throw new Error(err.text);
+      throw fail(err.kind, err.text);
     }
   }
-  throw new Error('Unauthorized');
+  throw fail('setup', 'Unauthorized');
 }
 
 async function resolveHubId() {
   if (hubId) return hubId;
-  if (!SECRETS.hubSerial) throw new Error('Set hubId or hubSerial in the opc4-secrets macro');
+  if (!SECRETS.hubSerial) throw fail('setup', 'Set hubId or hubSerial in the opc4-secrets macro');
   const hubs = await api('Get', '/api/hubs/v1');
   const list = Array.isArray(hubs) ? hubs : (hubs.data || []);
   const hub = list.find((h) => String(h.serialNumber).toLowerCase() === String(SECRETS.hubSerial).toLowerCase());
-  if (!hub) throw new Error(`Hub with serial ${SECRETS.hubSerial} not found for this API client`);
+  if (!hub) throw fail('setup', `Hub with serial ${SECRETS.hubSerial} not found for this API client`);
   hubId = hub.id || hub._id;
   log(`Hub ${SECRETS.hubSerial} has id ${hubId} - put this in opc4-secrets as hubId`);
   return hubId;
 }
 
 async function switchPort(port) {
+  if (!SECRETS.clientId || !SECRETS.clientSecret) throw fail('setup', 'clientId / clientSecret missing in the opc4-secrets macro');
   const id = await resolveHubId();
   return api('Put', `/api/hubs/v1/${encodeURIComponent(id)}/state`, { activeport: port });
 }
@@ -194,8 +216,9 @@ async function run(port) {
         log(`Done activeport=${next}`);
         showMsg(`Switched to ${portName(next)}`);
       } catch (e) {
-        log('Failed:', e.message || e);
-        showMsg('Switch failed - see macro log');
+        const kind = (e && e.kind) || 'other';
+        log(`Failed (${kind}):`, e.message || e);
+        showMsg(FRIENDLY[kind] || FRIENDLY.other);
         restoreHighlight();
       }
       next = pending;

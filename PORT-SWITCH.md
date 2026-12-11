@@ -38,7 +38,7 @@ of the Cisco touch controller or touch screen. The panel has:
 - **Port 1–4**: tap one to make that port active on the OPC4.
 - **None**: no port active (`activeport: 0`). Hide it with `showNoneButton: false`.
 - **Status line**: shows `Switching to port N...`, then `Switched to port N`,
-  or `Switch failed - see macro log`.
+  or a plain-language failure message (see [Using the panel](#7-using-the-panel)).
 - **Highlight**: the highlighted button is the port the OPC4 *reports* as active.
   It stays correct when someone switches on the OPC4 itself.
 
@@ -228,7 +228,17 @@ at start.
 | Nothing highlighted | No report from the OPC4 yet. The heartbeat monitor is not running, or the OPC4 has not sent port information. |
 | `Switching to port N...` | The request is on its way |
 | `Switched to port N` | The OPC4 accepted the switch |
-| `Switch failed - see macro log` | The request failed. The highlight returns to the real port. |
+
+**Failure messages.** The panel shows a plain-language message. The highlight
+returns to the real port. The technical detail goes only to the macro log, as
+`Failed (<kind>): ...` (see [section 9](#9-log-messages-and-troubleshooting)).
+
+| Panel message | Kind in log | Cause |
+|---|---|---|
+| *Could not reach the switching service. Please try again.* | `network` | The codec cannot reach `operated.ochno.com` (no internet, firewall, DNS, timeout), or the login service had a server error |
+| *The OPC4 is not responding. Please try again shortly.* | `device` | The API answered 5xx to the switch: the OPC4 is offline or did not answer in time |
+| *Port switching is not set up correctly. Please contact IT support.* | `setup` | Missing or wrong credentials, missing scope, hub not found, or no access to the hub (400 / 401 / 403 / 404) |
+| *Could not switch the port. Please try again.* | `other` | Anything else |
 
 **Fast taps.** One request is sent at a time. Taps made while a request is
 running are not all sent: only the last one is, once the current request
@@ -324,13 +334,14 @@ Open **Macro Editor**, then the **Log** pane. All lines start with `[OPC4 switch
 | `Got API token, valid until ...` | Logged in to the API |
 | `WARNING: clientId / clientSecret missing in the opc4-secrets macro` | Fill in `opc4-secrets`, then restart `opc4-port-switch` |
 | `WARNING: set hubId or hubSerial in the opc4-secrets macro` | As above |
+| `Failed (setup): clientId / clientSecret missing in the opc4-secrets macro` | A button was pressed while the secrets are empty. Fill in `opc4-secrets`. |
 | Error about module `./opc4-secrets` not found when the macro starts | The secrets macro is missing or not named exactly `opc4-secrets` |
-| `Failed: Login failed: HTTP 400 ... Invalid scope` | The API client does not have the requested scopes. Change `apiScope`, or the client's scopes. |
-| `Failed: Login failed: HTTP 401` / `404 client not found` | Wrong client ID or secret |
-| `Failed: HTTP 403 ...` | The client lacks `hubs:write`, or has no access to this hub |
-| `Failed: Hub with serial ... not found for this API client` | Wrong serial, or the hub belongs to another account |
-| `Failed: ... timeout` or a network error | The codec cannot reach `operated.ochno.com`. Check firewall, proxy and DNS. |
-| `Failed: HTTP 5xx` | The OPC4 is probably offline in Ochno Operated. Check that it is online. |
+| `Failed (setup): Login failed: HTTP 400 ... Invalid scope` | The API client does not have the requested scopes. Change `apiScope`, or the client's scopes. |
+| `Failed (setup): Login failed: HTTP 401` / `404 client not found` | Wrong client ID or secret |
+| `Failed (setup): HTTP 403 ...` | The client lacks `hubs:write`, or has no access to this hub |
+| `Failed (setup): Hub with serial ... not found for this API client` | Wrong serial, or the hub belongs to another account |
+| `Failed (network): ...` (timeout or other network error) | The codec cannot reach `operated.ochno.com`. Check firewall, proxy and DNS. |
+| `Failed (device): HTTP 5xx` | The OPC4 is probably offline in Ochno Operated. Check that it is online. |
 | `Could not enable HttpClient` | Turn on `HttpClient Mode` manually: **Settings > Configuration > HttpClient > Mode = On** |
 | No highlight at all | The heartbeat monitor is not running, or the OPC4 sends a plain heartbeat without `active=`. Switching still works. |
 
@@ -363,7 +374,7 @@ Test-NetConnection operated.ochno.com -Port 443
 ## 11. Limits and known behaviour
 
 - **Needs the internet and the Ochno cloud.** If either is down, the buttons
-  show `Switch failed`. Heartbeat monitoring is unaffected, because it only uses
+  show a failure message. Heartbeat monitoring is unaffected, because it only uses
   the local network.
 - **Highlight speed** depends on the OPC4 status report. The OPC4 reports on
   every change, so the highlight usually follows within a few seconds. The
@@ -387,13 +398,14 @@ Test-NetConnection operated.ochno.com -Port 443
 
 | Test | Result |
 |---|---|
-| Mock codec + mock API (panel, switching, None, fast taps, failure, token reuse, 401 retry) | 10 of 10 passed |
+| Mock codec + mock API (panel, switching, None, fast taps, failure messages per kind, token reuse, 401 retry) | 14 of 14 passed |
 | Real Ochno API: login, hub lookup, read state | Works |
 | Real Ochno API: switch EDID Tester 1 → 2 → 1 | Works, 126–177 ms |
 | Full macro on a real codec | **Not done yet** |
 
 Points to confirm on the first real codec:
 - the panel layout, including the None button on a second row;
+- the longer failure messages fit in the status line;
 - the codec can reach `operated.ochno.com`;
 - the import from the inactive `opc4-secrets` macro works on that RoomOS version.
 
