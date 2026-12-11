@@ -393,6 +393,11 @@ Options: `-Transport Widget|Message`, `-MessagePrefix`, `-RegisterPeripheral`, `
 | `OPC4-FIRMWARE-CONFIG.md` | OPC4 HTTP reporter configuration for Cisco: old vs new settings, building the payload |
 | `opc4-config/opc4-reporter-widget.json` | OPC4 reporter configuration, Widget body (RoomControl user) |
 | `opc4-config/opc4-reporter-message.json` | OPC4 reporter configuration, Message body (Integrator user) |
+| `opc4-port-switch.js` | Optional macro: port buttons on the touch panel (switches through the Ochno Operated API) |
+| `opc4-secrets.js` | Template for the inactive macro that holds the API credentials for `opc4-port-switch` |
+| `PORT-SWITCH.md` | Full technical guide for port switching |
+| `PORT-SWITCH-USER-GUIDE.md` | Plain-language guide to the port buttons for room users and facility staff |
+| `SUPPORT-PORT-SWITCH-CISCO.md` | Short step-by-step setup guide for port switching (support page) |
 
 ### Product support
 
