@@ -11,7 +11,7 @@
  * online in Ochno Operated.
  *
  * Credentials live in a separate macro named "opc4-secrets" (keep it
- * inactive), so this file is the same on every codec. See PORT-SWITCH.md.
+ * inactive), so this file is the same on every codec. See README.md in this folder.
  *
  * The highlighted button follows the port the OPC4 reports: right after a
  * switch from the API response, and at any time from the heartbeat widget
